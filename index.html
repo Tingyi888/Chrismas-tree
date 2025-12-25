@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Merry Christmas, Wang Nan! 🎄</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #000; }
+        canvas { display: block; }
+        #text-overlay {
+            position: absolute;
+            top: 10%;
+            width: 100%;
+            text-align: center;
+            color: white;
+            font-family: 'Arial', sans-serif;
+            pointer-events: none;
+            z-index: 10;
+            text-shadow: 0 0 10px #ff00de, 0 0 20px #ff00de;
+        }
+        h1 { margin: 0; font-size: 3rem; letter-spacing: 2px; line-height: 1.2; }
+        .name { color: #00ff00; text-shadow: 0 0 10px #00ff00; } /* 名字单独高亮 */
+        p { font-size: 1.2rem; color: #ccc; margin-top: 20px; }
+        
+        /* 添加一个音乐符号的动画提示 */
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 0.8; }
+            50% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(1); opacity: 0.8; }
+        }
+        .hint {
+            animation: pulse 2s infinite;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 10px 20px;
+            border-radius: 20px;
+            display: inline-block;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="text-overlay">
+        <h1>Merry Christmas,<br><span class="name">Wang Nan</span></h1>
+        <p><span class="hint">👆 点击屏幕开启音乐 & 许愿</span></p>
+    </div>
+
+    <audio id="bgm" loop>
+        <source src="https://upload.wikimedia.org/wikipedia/commons/e/e8/Jingle_Bells_-_Kevin_MacLeod_-_no_voice.ogg" type="audio/ogg">
+    </audio>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+        // 1. 场景初始化
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x000000, 0.002);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.z = 100;
+        camera.position.y = 30;
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+
+        // 2. 创建粒子圣诞树
+        const treeGroup = new THREE.Group();
+        const treeHeight = 60;
+        const treeRadius = 25;
+        const particleCount = 2000;
+        
+        const geometry = new THREE.BufferGeometry();
+        const positions = [];
+        const colors = [];
+        
+        const color1 = new THREE.Color(0x00ff00); 
+        const color2 = new THREE.Color(0xff00de); 
+
+        for (let i = 0; i < particleCount; i++) {
+            const y = (i / particleCount) * treeHeight; 
+            const radius = (1 - i / particleCount) * treeRadius;
+            const angle = i * 0.2; 
+
+            const x = Math.cos(angle) * radius;
+            const z = Math.sin(angle) * radius;
+
+            const variance = 0.5;
+            positions.push(
+                x + (Math.random() - 0.5) * variance, 
+                y - treeHeight / 2, 
+                z + (Math.random() - 0.5) * variance
+            );
+
+            const mixedColor = color1.clone().lerp(color2, Math.random() * 0.3);
+            if (Math.random() > 0.95) mixedColor.setHex(0xffaa00);
+            colors.push(mixedColor.r, mixedColor.g, mixedColor.b);
+        }
+
+        geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+
+        const material = new THREE.PointsMaterial({
+            size: 0.8,
+            vertexColors: true,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            transparent: true,
+            opacity: 0.8
+        });
+
+        const tree = new THREE.Points(geometry, material);
+        treeGroup.add(tree);
+        
+        // 星星
+        const starGeo = new THREE.SphereGeometry(1.5, 32, 32);
+        const starMat = new THREE.MeshBasicMaterial({ color: 0xffff00 });
+        const star = new THREE.Mesh(starGeo, starMat);
+        star.position.y = treeHeight / 2;
+        treeGroup.add(star);
+
+        // 光源
+        const pointLight = new THREE.PointLight(0xff00de, 2, 100);
+        pointLight.position.set(0, -20, 0);
+        treeGroup.add(pointLight);
+
+        scene.add(treeGroup);
+
+        // 3. 下雪
+        const snowGeo = new THREE.BufferGeometry();
+        const snowCount = 1000;
+        const snowPos = [];
+        for(let i=0; i<snowCount; i++) {
+            snowPos.push(
+                (Math.random() - 0.5) * 200,
+                (Math.random() - 0.5) * 200,
+                (Math.random() - 0.5) * 200
+            );
+        }
+        snowGeo.setAttribute('position', new THREE.Float32BufferAttribute(snowPos, 3));
+        const snowMat = new THREE.PointsMaterial({
+            color: 0xffffff,
+            size: 0.5,
+            transparent: true
+        });
+        const snow = new THREE.Points(snowGeo, snowMat);
+        scene.add(snow);
+
+        // 4. 交互
+        let mouseX = 0;
+        let mouseY = 0;
+
+        document.addEventListener('mousemove', (event) => {
+            mouseX = (event.clientX - window.innerWidth / 2) * 0.001;
+            mouseY = (event.clientY - window.innerHeight / 2) * 0.001;
+        });
+        
+        document.addEventListener('touchmove', (event) => {
+            mouseX = (event.touches[0].clientX - window.innerWidth / 2) * 0.002;
+        });
+
+        // --- 核心修改：点击处理音乐和特效 ---
+        const bgm = document.getElementById('bgm');
+        let musicStarted = false;
+
+        document.addEventListener('click', () => {
+            // 1. 播放音乐（如果还没开始）
+            if (!musicStarted) {
+                bgm.play().then(() => {
+                    musicStarted = true;
+                    // 可以选择把提示文字改掉
+                    document.querySelector('.hint').innerText = "✨ 愿望已发送 ✨";
+                }).catch(e => console.log("Audio play failed:", e));
+            }
+
+            // 2. 许愿视觉特效
+            material.size = 2.5; 
+            star.scale.set(2.5, 2.5, 2.5);
+            pointLight.intensity = 5;
+            
+            setTimeout(() => {
+                material.size = 0.8;
+                star.scale.set(1,1,1);
+                pointLight.intensity = 2;
+            }, 300);
+        });
+
+        const animate = function () {
+            requestAnimationFrame(animate);
+
+            treeGroup.rotation.y += 0.005;
+            treeGroup.rotation.y += mouseX * 0.1;
+            treeGroup.rotation.x += mouseY * 0.1;
+
+            const positions = snow.geometry.attributes.position.array;
+            for(let i = 1; i < positions.length; i += 3) {
+                positions[i] -= 0.2;
+                if (positions[i] < -100) positions[i] = 100;
+            }
+            snow.geometry.attributes.position.needsUpdate = true;
+            
+            const time = Date.now() * 0.005;
+            star.scale.setScalar(1 + Math.sin(time) * 0.2);
+
+            renderer.render(scene, camera);
+        };
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate();
+    </script>
+</body>
+</html>
